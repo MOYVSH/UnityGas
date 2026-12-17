@@ -15,6 +15,8 @@ namespace SkillEditor.Editor
         public event Action<SkillNodeBase> OnNodeSelected;
         public event Action OnGraphModified;
 
+        internal void NotifyNodeEdited() => OnGraphModified?.Invoke();
+
         public SkillGraphView()
         {
             SetupZoom(ContentZoomer.DefaultMinScale, ContentZoomer.DefaultMaxScale);

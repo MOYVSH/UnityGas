@@ -27,9 +27,5 @@ namespace SkillEditor.Editor
             base.LoadData(data);
         }
 
-        public override void SyncUIFromData()
-        {
-            // 节点上没有UI控件需要同步
-        }
     }
 }

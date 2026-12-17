@@ -40,7 +40,19 @@ namespace SkillEditor.Editor
         // EditorUpdate注册状态
         private bool _editorUpdateRegistered;
 
-        public AnimationNode(Vector2 position) : base(NodeType.Animation, position) { }
+        public AnimationNode(Vector2 position) : base(NodeType.Animation, position)
+        {
+            RegisterCallback<AttachToPanelEvent>(evt =>
+            {
+                if (evt.target == this && TypedData?.skeletonDataAsset != null)
+                    OnSkeletonDataAssetChanged();
+            });
+            RegisterCallback<DetachFromPanelEvent>(evt =>
+            {
+                if (evt.target == this)
+                    CleanupSpineRenderer();
+            });
+        }
 
         protected override string GetNodeTitle() => "动画";
         protected override float GetNodeWidth() => 1020;
@@ -151,6 +163,9 @@ namespace SkillEditor.Editor
                     if (_spineRenderer != null && _spineRenderer.IsInitialized && !string.IsNullOrEmpty(TypedData.animationName))
                     {
                         _spineRenderer.SetAnimation(TypedData.animationName, evt.newValue);
+                        SyncPlaybackState();
+                        _timelineView?.SetPlaybackFrame(_spineRenderer.CurrentFrame);
+                        RepaintPreview();
                     }
                     NotifyDataChanged();
                 }
@@ -225,7 +240,7 @@ namespace SkillEditor.Editor
             CleanupSpineRenderer();
 
             var asset = TypedData?.skeletonDataAsset;
-            if (asset == null)
+            if (asset == null || panel == null)
             {
                 _previewSection.style.display = DisplayStyle.None;
                 ResetAnimationChoices();
@@ -261,10 +276,9 @@ namespace SkillEditor.Editor
             else
             {
                 _animationPopup.SetValueWithoutNotify("(无)");
+                SyncPlaybackState();
+                RepaintPreview();
             }
-
-            // 注册EditorUpdate
-            RegisterEditorUpdate();
         }
 
         /// <summary>
@@ -293,7 +307,7 @@ namespace SkillEditor.Editor
             _timelineView?.SetPlaybackIndicatorVisible(true);
             _timelineView?.SetPlaybackFrame(0);
 
-            UpdatePlayPauseButton();
+            SyncPlaybackState();
             RepaintPreview();
         }
 
@@ -302,19 +316,24 @@ namespace SkillEditor.Editor
         /// </summary>
         private void OnPlayPauseClicked()
         {
-            if (_spineRenderer == null || !_spineRenderer.IsInitialized) return;
+            if (_spineRenderer == null || _spineRenderer.TotalFrames == 0) return;
 
             _spineRenderer.TogglePlayPause();
-            UpdatePlayPauseButton();
+            SyncPlaybackState();
+            RepaintPreview();
         }
 
         /// <summary>
         /// 更新播放/暂停按钮文本
         /// </summary>
-        private void UpdatePlayPauseButton()
+        private void SyncPlaybackState()
         {
-            if (_playPauseButton == null) return;
             bool playing = _spineRenderer?.IsPlaying ?? false;
+            if (playing)
+                RegisterEditorUpdate();
+            else
+                UnregisterEditorUpdate();
+
             _playPauseButton.text = playing ? "⏸ 暂停" : "▶ 播放";
         }
 
@@ -353,14 +372,9 @@ namespace SkillEditor.Editor
 
             _spineRenderer.EditorUpdate();
 
-            // 更新播放指示器位置
-            if (_spineRenderer.IsPlaying && _timelineView != null)
-            {
-                _timelineView.SetPlaybackFrame(_spineRenderer.CurrentFrame);
-            }
-
-            // 更新按钮状态（播放结束时自动切换）
-            UpdatePlayPauseButton();
+            _timelineView?.SetPlaybackFrame(_spineRenderer.CurrentFrame);
+            if (!_spineRenderer.IsPlaying)
+                SyncPlaybackState();
 
             // 请求重绘预览
             RepaintPreview();
@@ -391,12 +405,13 @@ namespace SkillEditor.Editor
         /// </summary>
         private void CleanupSpineRenderer()
         {
+            UnregisterEditorUpdate();
+            _cachedEditorWindow = null;
             if (_spineRenderer != null)
             {
                 _spineRenderer.Cleanup();
                 _spineRenderer = null;
             }
-            UnregisterEditorUpdate();
             _timelineView?.SetPlaybackIndicatorVisible(false);
         }
 
@@ -621,13 +636,5 @@ namespace SkillEditor.Editor
 
         #endregion
 
-        #region 生命周期
-
-        ~AnimationNode()
-        {
-            CleanupSpineRenderer();
-        }
-
-        #endregion
     }
 }

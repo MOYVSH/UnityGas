@@ -79,6 +79,7 @@ namespace SkillEditor.Editor
             if (node != null)
             {
                 AddElement(node);
+                OnGraphModified?.Invoke();
             }
             return node;
         }

@@ -5,6 +5,7 @@ using UnityEditor.UIElements;
 using UnityEditor.IMGUI.Controls;
 using System.Linq;
 using System.IO;
+using System.Collections.Generic;
 
 using SkillEditor.Data;
 namespace SkillEditor.Editor
@@ -15,7 +16,11 @@ namespace SkillEditor.Editor
         private NodeInspectorView inspectorView;
         private SkillAssetTreeView treeView;
         private IMGUIContainer treeViewContainer;
-        private SkillGraphData currentGraphData;
+        [System.NonSerialized] private SkillGraphData currentGraphData;
+        private SkillGraphData sourceAsset;
+        private readonly List<string> history = new List<string>();
+        private string savedState;
+        private bool capturePending;
         private string currentFilePath;
         private Button saveButton;
         private Button overviewButton;
@@ -42,16 +47,24 @@ namespace SkillEditor.Editor
         private void OnDisable()
         {
             // 关闭窗口前自动保存
+            FlushPendingEdit();
             if (_isGraphDirty)
                 SaveCurrentGraph();
 
+            ReleaseDraft();
             rootVisualElement.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
             rootVisualElement.Clear();
         }
 
         private void OnKeyDown(KeyDownEvent evt)
         {
-            if (evt.ctrlKey && evt.keyCode == KeyCode.S)
+            if (!evt.actionKey || evt.shiftKey || evt.altKey) return;
+            if (evt.keyCode == KeyCode.Z && currentGraphData != null)
+            {
+                UndoGraphEdit();
+                evt.StopImmediatePropagation();
+            }
+            else if (evt.keyCode == KeyCode.S)
             {
                 SaveCurrentGraph();
                 evt.StopPropagation();
@@ -186,10 +199,12 @@ namespace SkillEditor.Editor
             if (currentGraphData == null || string.IsNullOrEmpty(currentFilePath) || graphView == null)
                 return;
 
-            graphView.SaveGraph(currentGraphData);
-            EditorUtility.SetDirty(currentGraphData);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
+            if (sourceAsset == null) return;
+            CaptureEdit();
+            EditorUtility.CopySerializedManagedFieldsOnly(currentGraphData, sourceAsset);
+            EditorUtility.SetDirty(sourceAsset);
+            AssetDatabase.SaveAssetIfDirty(sourceAsset);
+            savedState = history[history.Count - 1];
 
             _isGraphDirty = false;
             UpdateSaveButtonStyle();
@@ -198,9 +213,59 @@ namespace SkillEditor.Editor
 
         private void MarkGraphDirty()
         {
-            if (_isGraphDirty) return;
-            _isGraphDirty = true;
+            if (currentGraphData == null || capturePending || history.Count == 0) return;
+            // GraphView reports edge creation/removal before applying it.
+            capturePending = true;
+            EditorApplication.delayCall += FlushPendingEdit;
+        }
+
+        private void FlushPendingEdit()
+        {
+            if (capturePending) CaptureEdit();
+        }
+
+        private string Snapshot()
+        {
+            graphView.SaveGraph(currentGraphData);
+            return EditorJsonUtility.ToJson(currentGraphData);
+        }
+
+        private void CaptureEdit()
+        {
+            EditorApplication.delayCall -= FlushPendingEdit;
+            capturePending = false;
+            string state = Snapshot();
+            if (history.Count > 0 && history[history.Count - 1] == state) return;
+            history.Add(state);
+            if (history.Count > 65) history.RemoveAt(0);
+            _isGraphDirty = state != savedState;
             UpdateSaveButtonStyle();
+        }
+
+        private void UndoGraphEdit()
+        {
+            FlushPendingEdit();
+            if (history.Count < 2) return;
+            history.RemoveAt(history.Count - 1);
+            string state = history[history.Count - 1];
+            inspectorView.SetGraphContext(graphView, currentGraphData, currentFilePath);
+            EditorJsonUtility.FromJsonOverwrite(state, currentGraphData);
+            graphView.LoadGraph(currentGraphData);
+            _isGraphDirty = state != savedState;
+            UpdateSaveButtonStyle();
+        }
+
+        private void ReleaseDraft()
+        {
+            EditorApplication.delayCall -= FlushPendingEdit;
+            capturePending = false;
+            history.Clear();
+            if (currentGraphData != null) DestroyImmediate(currentGraphData);
+            currentGraphData = null;
+            sourceAsset = null;
+            savedState = null;
+            currentFilePath = null;
+            _isGraphDirty = false;
         }
 
         private void UpdateSaveButtonStyle()
@@ -350,39 +415,36 @@ namespace SkillEditor.Editor
 
         private void LoadGraphFromPath(string path)
         {
-            if (string.IsNullOrEmpty(path) || !File.Exists(path) || !path.EndsWith(".asset"))
+            if (path == currentFilePath && currentGraphData != null) return;
+            FlushPendingEdit();
+            if (_isGraphDirty && !EditorUtility.DisplayDialog("未保存的技能",
+                $"“{sourceAsset.name}”有未保存的修改。切换后这些修改将被放弃。",
+                "放弃修改并切换", "继续编辑"))
             {
-                // 切换到文件夹或无效路径前，自动保存
-                if (_isGraphDirty)
-                    SaveCurrentGraph();
-
-                graphView.ClearGraph();
-                currentFilePath = null;
-                currentGraphData = null;
-                inspectorView.SetGraphContext(null, null, null);
-                UpdateUIState(false);
+                treeView.SelectPath(currentFilePath);
                 return;
             }
 
-            // 点击同一个文件时不重复加载
-            if (path == currentFilePath && currentGraphData != null)
-                return;
+            SwitchGraph(path);
+        }
 
-            // 切换到其他技能文件前，自动保存当前文件
-            if (_isGraphDirty)
-                SaveCurrentGraph();
+        private void SwitchGraph(string path)
+        {
+            ReleaseDraft();
+            if (!string.IsNullOrEmpty(path) && File.Exists(path) && path.EndsWith(".asset"))
+                sourceAsset = AssetDatabase.LoadAssetAtPath<SkillGraphData>(path);
 
-            currentFilePath = path;
-            currentGraphData = AssetDatabase.LoadAssetAtPath<SkillGraphData>(path);
-
-            if (currentGraphData != null)
+            if (sourceAsset != null)
             {
-                graphView.ClearGraph();
+                currentFilePath = path;
+                currentGraphData = Instantiate(sourceAsset);
+                currentGraphData.hideFlags = HideFlags.HideAndDontSave;
                 graphView.LoadGraph(currentGraphData);
                 inspectorView.SetGraphContext(graphView, currentGraphData, currentFilePath);
                 UpdateUIState(true);
 
-                _isGraphDirty = false;
+                savedState = Snapshot();
+                history.Add(savedState);
                 UpdateSaveButtonStyle();
 
                 // 延迟执行全览，等待 layout 计算完成
@@ -390,7 +452,10 @@ namespace SkillEditor.Editor
             }
             else
             {
+                graphView.ClearGraph();
+                inspectorView.SetGraphContext(null, null, null);
                 UpdateUIState(false);
+                UpdateSaveButtonStyle();
             }
         }
 

@@ -114,6 +114,16 @@ namespace SkillEditor.Editor
             return idToPathMap.TryGetValue(id, out var path) ? path : null;
         }
 
+        internal void SelectPath(string path)
+        {
+            foreach (var item in idToPathMap)
+                if (item.Value == path)
+                {
+                    SetSelection(new[] { item.Key });
+                    return;
+                }
+        }
+
         protected override void SingleClickedItem(int id)
         {
             base.SingleClickedItem(id);

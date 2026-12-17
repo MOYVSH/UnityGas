@@ -73,14 +73,14 @@ namespace SkillEditor.Editor
             try
             {
                 // 使用Spine官方EditorInstantiation创建预览对象（自带MeshFilter + MeshRenderer + SkeletonAnimation）
-                _skeletonAnimation = EditorInstantiation.InstantiateSkeletonAnimation(skeletonDataAsset, "", destroyInvalid: false, useObjectFactory: false);
+                _skeletonAnimation = EditorInstantiation.InstantiateSkeletonAnimation(skeletonDataAsset, "", destroyInvalid: true, useObjectFactory: false);
+                _previewObject = _skeletonAnimation != null ? _skeletonAnimation.gameObject : null;
                 if (_skeletonAnimation == null || !_skeletonAnimation.valid)
                 {
                     Cleanup();
                     return false;
                 }
 
-                _previewObject = _skeletonAnimation.gameObject;
                 _previewObject.hideFlags = HideFlags.HideAndDontSave;
                 _previewObject.layer = PREVIEW_LAYER;
 
@@ -193,7 +193,7 @@ namespace SkillEditor.Editor
             if (trackEntry != null)
             {
                 trackEntry.TrackTime = targetTime;
-                trackEntry.TimeScale = 0; // 冻结播放
+                trackEntry.TimeScale = _isPlaying ? 1f : 0f;
             }
 
             // 必须先开启renderer，否则LateUpdate会跳过mesh生成

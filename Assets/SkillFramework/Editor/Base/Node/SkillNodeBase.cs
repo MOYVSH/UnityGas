@@ -215,7 +215,8 @@ namespace SkillEditor.Editor
 
         public virtual NodeData SaveData()
         {
-            NodeData.position = GetPosition().position;
+            // GraphView sets left/top immediately; GetPosition() reads the last layout pass.
+            NodeData.position = new Vector2(style.left.value.value, style.top.value.value);
             return NodeData;
         }
 
@@ -224,6 +225,7 @@ namespace SkillEditor.Editor
         /// </summary>
         protected void NotifyDataChanged()
         {
+            this.GetFirstAncestorOfType<SkillGraphView>()?.NotifyNodeEdited();
             OnDataChanged?.Invoke();
         }
 
@@ -232,7 +234,7 @@ namespace SkillEditor.Editor
         /// </summary>
         public virtual void SyncUIFromData()
         {
-            // 子类重写此方法来更新UI
+            this.GetFirstAncestorOfType<SkillGraphView>()?.NotifyNodeEdited();
         }
 
         /// <summary>

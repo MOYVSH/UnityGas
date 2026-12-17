@@ -60,6 +60,7 @@ namespace SkillEditor.Editor
 
         public override void SyncUIFromData()
         {
+            base.SyncUIFromData();
             if (TypedData == null) return;
             if (textTypeField != null) textTypeField.SetValueWithoutNotify(TypedData.textType);
             if (contextKeyField != null) contextKeyField.SetValueWithoutNotify(TypedData.contextDataKey ?? "");
