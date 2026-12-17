@@ -70,6 +70,9 @@ namespace SkillEditor.Data
 
         [InspectorName("位移效果")]
         DisplaceEffect = 22,
+
+        [InspectorName("动画 (3D)")]
+        Animation3D = 23,
     }
 
     /// <summary>

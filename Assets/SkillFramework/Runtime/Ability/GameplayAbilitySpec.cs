@@ -85,7 +85,7 @@ namespace SkillEditor.Runtime
     /// 技能运行时实例 - 对应GAS的FGameplayAbilitySpec
     /// 每个授予的技能都有一个Spec实例，包含运行时状态和执行逻辑
     /// </summary>
-    public class GameplayAbilitySpec
+    public partial class GameplayAbilitySpec
     {
         /// <summary>
         /// 唯一标识符
@@ -293,6 +293,14 @@ namespace SkillEditor.Runtime
 
             foreach (var node in connectedNodes)
             {
+                if (node is Animation3DNodeData spatial)
+                {
+                    _spatialNode = spatial;
+                    _animationNodeGuid = spatial.guid;
+                    _animationDuration = SkillConstants.FramesToSeconds(spatial.LastFrame);
+                    ReadAnimationTracks(spatial.timeEffects, spatial.timeCues);
+                    break;
+                }
                 if (node is AnimationNodeData animNode)
                 {
                     _animationNodeGuid = animNode.guid;
@@ -303,39 +311,26 @@ namespace SkillEditor.Runtime
                     _animationDuration = SkillConstants.FramesToSeconds(durationFrames);
                     _isAnimationLooping = animNode.isAnimationLooping;
 
-                    // 初始化时间效果列表（帧转秒）
-                    if (animNode.timeEffects != null)
-                    {
-                        foreach (var te in animNode.timeEffects)
-                        {
-                            _timeEffects.Add(new TimeEffectRuntime
-                            {
-                                TriggerTime = SkillConstants.FramesToSeconds(te.triggerTime),
-                                PortId = te.portId,
-                                HasTriggered = false
-                            });
-                        }
-                    }
-
-                    // 初始化时间Cue列表（帧转秒）
-                    if (animNode.timeCues != null)
-                    {
-                        foreach (var tc in animNode.timeCues)
-                        {
-                            _timeCues.Add(new TimeCueRuntime
-                            {
-                                StartTime = SkillConstants.FramesToSeconds(tc.startTime),
-                                EndTime = tc.endTime < 0 ? -1f : SkillConstants.FramesToSeconds(tc.endTime),
-                                PortId = tc.portId,
-                                HasStarted = false,
-                                HasEnded = false
-                            });
-                        }
-                    }
-
+                    ReadAnimationTracks(animNode.timeEffects, animNode.timeCues);
                     break;
                 }
             }
+        }
+
+        private void ReadAnimationTracks(List<TimeEffectData> effects, List<TimeCueData> cues)
+        {
+            if (effects != null)
+                foreach (var te in effects)
+                    _timeEffects.Add(new TimeEffectRuntime {
+                        TriggerTime = SkillConstants.FramesToSeconds(te.triggerTime), PortId = te.portId
+                    });
+            if (cues != null)
+                foreach (var tc in cues)
+                    _timeCues.Add(new TimeCueRuntime {
+                        StartTime = SkillConstants.FramesToSeconds(tc.startTime),
+                        EndTime = tc.endTime < 0 ? -1f : SkillConstants.FramesToSeconds(tc.endTime),
+                        PortId = tc.portId
+                    });
         }
 
         /// <summary>
@@ -377,6 +372,8 @@ namespace SkillEditor.Runtime
 
             if (Owner == null)
                 return false;
+
+            if (_spatialNode != null && !CanPlaySpatial()) return false;
 
             // 1. 检查激活所需标签
             if (!Tags.ActivationRequiredTags.IsEmpty)
@@ -578,7 +575,8 @@ namespace SkillEditor.Runtime
             ResetTimeCues();
 
             // 播放动画
-            PlayAnimation(_animationName,_isAnimationLooping);
+            if (_spatialNode != null) BeginSpatial();
+            else PlayAnimation(_animationName,_isAnimationLooping);
 
             // 执行消耗节点（扣除资源）
             if (!string.IsNullOrEmpty(_abilityNodeGuid))
@@ -599,6 +597,7 @@ namespace SkillEditor.Runtime
             }
 
             OnActivated?.Invoke(this);
+            if (IsRunning) _spatialPlayer?.AdvanceTo(0);
             return true;
         }
 
@@ -617,7 +616,8 @@ namespace SkillEditor.Runtime
             IsRunning = false;
 
             // 停止动画
-            StopAnimation();
+            if (_spatialNode != null) StopSpatial();
+            else StopAnimation();
 
             // 停止所有时间Cue
             StopAllTimeCues();
@@ -728,13 +728,16 @@ namespace SkillEditor.Runtime
 
             // 更新播放时间
             _currentPlayTime += deltaTime;
-
-            // 检查时间效果触发
-            CheckTimeEffectTriggers();
-
-            // 检查时间Cue触发
-            CheckTimeCueTriggers();
-
+            if (_spatialNode != null)
+            {
+                TickSpatial();
+                if (!IsRunning) return;
+            }
+            else
+            {
+                CheckTimeEffectTriggers(_currentPlayTime);
+                CheckTimeCueTriggers(_currentPlayTime);
+            }
             UpdateRunningEffects(deltaTime);
         }
 
@@ -846,13 +849,13 @@ namespace SkillEditor.Runtime
         /// <summary>
         /// 检查时间效果触发
         /// </summary>
-        private void CheckTimeEffectTriggers()
+        private void CheckTimeEffectTriggers(float time)
         {
             if (_timeEffects == null || _context == null) return;
 
             foreach (var te in _timeEffects)
             {
-                if (!te.HasTriggered && _currentPlayTime >= te.TriggerTime)
+                if (!te.HasTriggered && time >= te.TriggerTime)
                 {
                     te.HasTriggered = true;
                     // 通过端口ID执行连接的节点（时间效果端口在AnimationNode上）
@@ -881,14 +884,14 @@ namespace SkillEditor.Runtime
         /// <summary>
         /// 检查时间Cue触发
         /// </summary>
-        private void CheckTimeCueTriggers()
+        private void CheckTimeCueTriggers(float time)
         {
             if (_timeCues == null || _context == null) return;
 
             foreach (var tc in _timeCues)
             {
                 // 检查开始触发
-                if (!tc.HasStarted && _currentPlayTime >= tc.StartTime)
+                if (!tc.HasStarted && time >= tc.StartTime)
                 {
                     tc.HasStarted = true;
                     // 触发连接的Cue节点，并记录触发的CueSpec（时间Cue端口在AnimationNode上）
@@ -906,7 +909,7 @@ namespace SkillEditor.Runtime
                 if (tc.HasStarted && !tc.HasEnded)
                 {
                     float effectiveEndTime = tc.EndTime < 0 ? _animationDuration : tc.EndTime;
-                    if (_currentPlayTime >= effectiveEndTime)
+                    if (time >= effectiveEndTime)
                     {
                         tc.HasEnded = true;
                         // 停止所有触发的Cue

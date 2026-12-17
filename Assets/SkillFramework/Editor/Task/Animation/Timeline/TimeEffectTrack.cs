@@ -119,6 +119,8 @@ namespace SkillEditor.Editor
             _nameLabel.text = baseName;
         }
 
+        internal void Renumber(int index) { _index = index; UpdateTrackName(); }
+
         /// <summary>
         /// 创建水平六边形标记
         /// </summary>

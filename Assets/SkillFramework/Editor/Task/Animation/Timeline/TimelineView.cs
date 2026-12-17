@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.UIElements;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using SkillEditor.Data;
 
 namespace SkillEditor.Editor
@@ -396,7 +397,7 @@ namespace SkillEditor.Editor
                 int index = (_data.timeCues?.Count ?? 1) - 1;
                 var data = _data.timeCues[index];
                 var track = new TimeCueTrack(this, data, index, _createPortFunc);
-                track.OnRemoveRequested += () => RemoveTimeCue(index);
+                track.OnRemoveRequested += () => RemoveTimeCue(_data.timeCues.IndexOf(data));
                 track.OnDataModified += NotifyDataChanged;
 
                 // 设置轨道内容区域的固定宽度
@@ -424,7 +425,7 @@ namespace SkillEditor.Editor
                 int index = (_data.timeEffects?.Count ?? 1) - 1;
                 var data = _data.timeEffects[index];
                 var track = new TimeEffectTrack(this, data, index, _createPortFunc);
-                track.OnRemoveRequested += () => RemoveTimeEffect(index);
+                track.OnRemoveRequested += () => RemoveTimeEffect(_data.timeEffects.IndexOf(data));
                 track.OnDataModified += NotifyDataChanged;
 
                 // 设置轨道内容区域的固定宽度
@@ -443,7 +444,7 @@ namespace SkillEditor.Editor
         private void AddTimeEffectTrack(TimeEffectData data, int index)
         {
             var track = new TimeEffectTrack(this, data, index, _createPortFunc);
-            track.OnRemoveRequested += () => RemoveTimeEffect(index);
+            track.OnRemoveRequested += () => RemoveTimeEffect(_data.timeEffects.IndexOf(data));
             track.OnDataModified += NotifyDataChanged;
 
             // 设置轨道内容区域的固定宽度
@@ -460,7 +461,7 @@ namespace SkillEditor.Editor
         private void AddTimeCueTrack(TimeCueData data, int index)
         {
             var track = new TimeCueTrack(this, data, index, _createPortFunc);
-            track.OnRemoveRequested += () => RemoveTimeCue(index);
+            track.OnRemoveRequested += () => RemoveTimeCue(_data.timeCues.IndexOf(data));
             track.OnDataModified += NotifyDataChanged;
 
             // 设置轨道内容区域的固定宽度
@@ -479,9 +480,9 @@ namespace SkillEditor.Editor
             if (_data == null || _data.timeEffects == null) return;
             if (index < 0 || index >= _data.timeEffects.Count) return;
 
+            RemoveRow(_data.timeEffects[index].portId);
             _data.timeEffects.RemoveAt(index);
             NotifyDataChanged();
-            RefreshAllTracks();
         }
 
         /// <summary>
@@ -492,9 +493,26 @@ namespace SkillEditor.Editor
             if (_data == null || _data.timeCues == null) return;
             if (index < 0 || index >= _data.timeCues.Count) return;
 
+            RemoveRow(_data.timeCues[index].portId);
             _data.timeCues.RemoveAt(index);
             NotifyDataChanged();
-            RefreshAllTracks();
+        }
+
+        void RemoveRow(string portId)
+        {
+            var row = _tracks.Find(t => t.PortId == portId);
+            if (row == null) return;
+            var port = row.GetOutputPort();
+            if (port != null && port.connected)
+                this.GetFirstAncestorOfType<GraphView>()?.DeleteElements(port.connections.ToList());
+            row.RemoveFromHierarchy();
+            _tracks.Remove(row);
+            int cues = 0, effects = 0;
+            foreach (var remaining in _tracks)
+            {
+                if (remaining is TimeCueTrack cue) cue.Renumber(cues++);
+                if (remaining is TimeEffectTrack effect) effect.Renumber(effects++);
+            }
         }
 
         /// <summary>

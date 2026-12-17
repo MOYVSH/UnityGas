@@ -3,6 +3,7 @@
     "rootNamespace": "SkillEditor.Editor",
     "references": [
         "SkillEditor.Data",
+        "SkillEditor.Runtime",
         "spine-unity",
         "spine-unity-editor"
     ],

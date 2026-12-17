@@ -48,6 +48,7 @@ namespace SkillEditor.Editor
                 evt.menu.AppendAction("创建节点/任务节点/搜索目标", _ => CreateNode(NodeType.SearchTargetTask, graphMousePosition));
                 evt.menu.AppendAction("创建节点/任务节点/结束技能", _ => CreateNode(NodeType.EndAbilityTask, graphMousePosition));
                 evt.menu.AppendAction("创建节点/任务节点/动画", _ => CreateNode(NodeType.Animation, graphMousePosition));
+                evt.menu.AppendAction("创建节点/任务节点/动画 (3D)", _ => CreateNode(NodeType.Animation3D, graphMousePosition));
 
                 evt.menu.AppendSeparator("创建节点/");
 
@@ -69,8 +70,19 @@ namespace SkillEditor.Editor
         {
             return ports.ToList().Where(endPort =>
                 endPort.direction != startPort.direction &&
+                ValidSpatialConnection(startPort.direction == Direction.Output ? startPort : endPort,
+                    startPort.direction == Direction.Input ? startPort : endPort) &&
                 endPort.node != startPort.node
             ).ToList();
+        }
+
+        private static bool ValidSpatialConnection(Port output, Port input)
+        {
+            if (input.node is Animation3DNode)
+                return output.node is AbilityNode && output.portName == "动画" && !output.connected;
+            if (output.node is AbilityNode && output.portName == "动画" &&
+                output.connections.Any(e => e.input?.node is Animation3DNode)) return false;
+            return true;
         }
 
         public SkillNodeBase CreateNode(NodeType nodeType, Vector2 position)

@@ -82,7 +82,7 @@ namespace SkillEditor.Editor
                 if (OutputPort is TimelinePort timelinePort)
                 {
                     timelinePort.OnConnectionChanged += UpdateTrackName;
-                    timelinePort.OnConnectionChanged += UpdateAutoDuration;
+                    timelinePort.OnUserConnected += UpdateAutoDuration;
                 }
             }
 
@@ -118,6 +118,8 @@ namespace SkillEditor.Editor
             // 没有连接时显示基础名称
             _nameLabel.text = baseName;
         }
+
+        internal void Renumber(int index) { _index = index; UpdateTrackName(); }
 
         /// <summary>
         /// 创建时间区域

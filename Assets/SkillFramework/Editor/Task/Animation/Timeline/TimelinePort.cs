@@ -10,6 +10,15 @@ namespace SkillEditor.Editor
     public class TimelinePort : Port
     {
         public event Action OnConnectionChanged;
+        public event Action OnUserConnected;
+        private bool restoring;
+
+        internal Edge RestoreConnection(Port input)
+        {
+            restoring = true;
+            try { return this.ConnectTo(input); }
+            finally { restoring = false; }
+        }
 
         protected TimelinePort(Orientation portOrientation, Direction portDirection, Capacity portCapacity, Type type)
             : base(portOrientation, portDirection, portCapacity, type)
@@ -34,10 +43,12 @@ namespace SkillEditor.Editor
         public override void Connect(Edge edge)
         {
             base.Connect(edge);
+            bool adjustDuration = !restoring;
             // 延迟触发事件，确保连接状态已更新
             schedule.Execute(() =>
             {
                 OnConnectionChanged?.Invoke();
+                if (adjustDuration && connected) OnUserConnected?.Invoke();
             }).ExecuteLater(50);
         }
 

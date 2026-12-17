@@ -45,6 +45,7 @@ namespace SkillEditor.Editor
 
             // ============ 动画节点 ============
             { NodeType.Animation, pos => new AnimationNode(pos) },
+            { NodeType.Animation3D, pos => new Animation3DNode(pos) },
         };
         
 
@@ -119,6 +120,7 @@ namespace SkillEditor.Editor
                     return NodeCategory.Cue;
 
                 case NodeType.Animation:
+                case NodeType.Animation3D:
                     return NodeCategory.Task;
 
                 default:

@@ -143,12 +143,7 @@ namespace SkillEditor.Editor
         {
             if (!_isDragging || evt.pointerId != _activePointerId) return;
 
-            // 计算鼠标在TrackContent区域中的位置
-            float localX = evt.position.x;
-
-            // 将世界坐标转换为相对于PlaybackIndicator父元素的坐标
-            var parentWorldBound = parent.worldBound;
-            float relativeX = evt.position.x - parentWorldBound.x - TimelineView.TRACK_LABEL_WIDTH;
+            float relativeX = _timeline.WorldToLocal(evt.position).x - TimelineView.TRACK_LABEL_WIDTH;
 
             float frame = _timeline.PositionToFrame(relativeX);
             int targetFrame = Mathf.Clamp(Mathf.RoundToInt(frame), 0, _timeline.DurationFrames);

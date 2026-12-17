@@ -72,7 +72,7 @@ namespace SkillEditor.Editor
                     continue;
                 }
 
-                var edge = outputPort.ConnectTo(inputPort);
+                var edge = outputPort is TimelinePort timeline ? timeline.RestoreConnection(inputPort) : outputPort.ConnectTo(inputPort);
                 AddElement(edge);
             }
         }
