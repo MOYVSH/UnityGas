@@ -1,0 +1,20 @@
+{
+    "name": "SkillEditor.Editor",
+    "rootNamespace": "SkillEditor.Editor",
+    "references": [
+        "SkillEditor.Data",
+        "spine-unity",
+        "spine-unity-editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

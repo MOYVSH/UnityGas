@@ -1,0 +1,19 @@
+{
+    "name": "SkillFramework.Validation",
+    "rootNamespace": "SkillFramework.Validation",
+    "references": [
+        "SkillEditor.Data",
+        "SkillEditor.Runtime"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

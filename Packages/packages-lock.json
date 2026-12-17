@@ -9,6 +9,12 @@
       },
       "hash": "ffe086cd28a5da43a5efaa043a3cb1fe4c055cf1"
     },
+    "com.code-philosophy.luban": {
+      "version": "file:com.code-philosophy.luban",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.coplaydev.unity-mcp": {
       "version": "https://github.com/CoplayDev/unity-mcp.git?path=/MCPForUnity#main",
       "depth": 0,
@@ -25,6 +31,12 @@
         "com.unity.test-framework": "1.1.31"
       },
       "hash": "81542a7e86292b5c4c21b1782c5af23b567f45ce"
+    },
+    "com.unity.2d.sprite": {
+      "version": "1.0.0",
+      "depth": 0,
+      "source": "builtin",
+      "dependencies": {}
     },
     "com.unity.ai.navigation": {
       "version": "2.0.9",
